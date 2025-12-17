@@ -1,0 +1,112 @@
+import bcrypt from "bcrypt";
+import UserConst from "../consts/user.const.js";
+import GlobalUtils from "../utils/global.utils.js";
+import MongooseUtils from "../utils/mongoose.utils.js";
+import UserModel from "../models/User.model.js";
+
+// Initialize Module
+const UserService = {};
+
+UserService.findOneById = async (id) => {
+  try {
+    let query = { _id: id };
+    let user = await UserModel.findById(query, UserConst.userP).lean();
+    return user;
+  } catch (error) {
+    throw error;
+  }
+};
+
+UserService.find = async (reqQuery) => {
+  const { page, limit, skip, sortBy, sortOrder } =
+    GlobalUtils.calculatePagination(reqQuery);
+
+  const query = MongooseUtils.searchCondition(
+    reqQuery,
+    UserConst.searchOptions,
+    UserConst.filterOptions,
+  );
+  const sort = { [sortBy]: sortOrder };
+  try {
+    const users = await UserModel.find(query, UserConst.userP)
+      .sort(sort)
+      .skip(skip)
+      .limit(limit);
+    const total = await UserModel.countDocuments(query);
+    return { data: users, meta: { page, limit, total } };
+  } catch (error) {
+    throw error;
+  }
+};
+
+UserService.updateOneById = async (id, payload) => {
+  try {
+    let query = { _id: id };
+    let options = { new: true, select: UserConst.userP };
+    const result = await UserModel.findOneAndUpdate(query, payload, options);
+    return result;
+  } catch (error) {
+    throw error;
+  }
+};
+
+UserService.updatePassowrdById = async (id, oldPass, newPass) => {
+  try {
+    let query = { _id: id };
+    let options = { new: true, select: UserConst.userP };
+
+    const user = await UserModel.findById(query);
+    let isMatch = await bcrypt.compare(oldPass, user?.password);
+
+    if (user && isMatch) {
+      const password = await bcrypt.hash(newPass, 10);
+      let payload = {
+        password,
+      };
+      let result = await UserModel.findOneAndUpdate(query, payload, options);
+      return result;
+    } else {
+      throw Error("Passowrd Dosen't Match!");
+    }
+  } catch (error) {
+    throw error;
+  }
+};
+
+UserService.activate = async (id) => {
+  try {
+    let query = { _id: id, status: false };
+    let payload = { status: true };
+    let options = { new: true, select: UserConst.userP };
+    const result = await UserModel.findOneAndUpdate(query, payload, options);
+    if (!result) throw Error("Failed to Activate!");
+    return result;
+  } catch (error) {
+    throw error;
+  }
+};
+
+UserService.deactivate = async (id) => {
+  try {
+    let query = { _id: id, status: true };
+    let payload = { status: false };
+    let options = { new: true, select: UserConst.userP };
+    const result = await UserModel.findOneAndUpdate(query, payload, options);
+    if (!result) throw Error("Failed to Deactivate!");
+    return result;
+  } catch (error) {
+    throw error;
+  }
+};
+
+UserService.deleteOneById = async (id) => {
+  try {
+    let query = { _id: id };
+    let result = await UserModel.findOneAndDelete(query);
+    return result;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export default UserService;
